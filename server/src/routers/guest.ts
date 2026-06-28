@@ -12,6 +12,7 @@ import type {
   ConsentBeatmapset,
   Nomination,
   NominationAssignee,
+  NominationComplianceCheck,
   NominationDescriptionEdit,
   Poll,
   Review,
@@ -246,10 +247,28 @@ guestRouter.get(
       'nomination_id',
       'nominator',
     );
+    const complianceChecksByNominationId = groupBy<Nomination['id'], NominationComplianceCheck>(
+      await db.queryWithGroups<{
+        compliance_check: NominationComplianceCheck;
+        nomination_id: Nomination['id'];
+      }>(
+        `
+          SELECT nominations.id AS nomination_id, nomination_compliance_checks:compliance_check
+          FROM nominations
+          INNER JOIN nomination_compliance_checks
+            ON nominations.id = nomination_compliance_checks.nomination_id
+          WHERE nominations.round_id = ?
+        `,
+        [req.query.roundId],
+      ),
+      'nomination_id',
+      'compliance_check',
+    );
     let nominations: (Nomination & {
       beatmaps?: (Beatmap & { excluded: boolean })[];
       beatmapset: Beatmapset;
       beatmapset_creators?: User[];
+      compliance_check?: NominationComplianceCheck | null;
       description_author: User | null;
       description_edits?: (NominationDescriptionEdit & { editor: User })[];
       metadata_assignees?: User[];
@@ -332,6 +351,7 @@ guestRouter.get(
       nomination.news_editor_assignees = assignees
         .filter((a) => a.assignee_type === 'news_editor')
         .map((a) => a.assignee);
+      nomination.compliance_check = complianceChecksByNominationId[nomination.id]?.[0] ?? null;
     });
 
     res.json({

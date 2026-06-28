@@ -21,6 +21,8 @@ interface Config {
   surveyConfirmationSecret: string | undefined;
   surveyId: string | undefined;
   surveyLinkTemplate: string | undefined;
+  omcApiUrl: string;
+  omcApiKey: string | undefined;
 }
 
 const partialConfig: { [K in keyof Config]?: Config[K] | undefined } = {};
@@ -74,12 +76,16 @@ partialConfig.osuClientSecret = tryParseString(process.env.OSU_CLIENT_SECRET);
 partialConfig.surveyConfirmationSecret = tryParseString(process.env.SURVEY_CONFIRMATION_SECRET);
 partialConfig.surveyId = tryParseString(process.env.SURVEY_ID);
 partialConfig.surveyLinkTemplate = tryParseString(process.env.SURVEY_LINK_TEMPLATE);
+partialConfig.omcApiUrl = tryParseString(process.env.OMC_API_URL);
+partialConfig.omcApiKey = tryParseString(process.env.OMC_API_KEY);
 
 const optionalOptions = new Set([
   'osuBaseUrlExternal',
   'surveyConfirmationSecret',
   'surveyId',
   'surveyLinkTemplate',
+  'omcApiUrl',
+  'omcApiKey',
 ]);
 
 for (const [option, value] of Object.entries(partialConfig)) {
@@ -102,3 +108,4 @@ if (config.surveyLinkTemplate != null && !config.surveyLinkTemplate.includes('{c
 
 config.osuBaseUrl = config.osuBaseUrl.replace(/\/+$/, '');
 config.osuBaseUrlExternal ??= config.osuBaseUrl;
+config.omcApiUrl = config.omcApiUrl.replace(/\/+$/, '');

@@ -17,6 +17,7 @@ import type {
   InteropKey,
   Log,
   Nomination,
+  NominationComplianceCheck,
   NominationDescriptionEdit,
   Poll,
   Review,
@@ -41,6 +42,7 @@ import { join, normalize } from 'node:path';
 import superagent from 'superagent';
 import { deleteCache } from './cache.js';
 import config from './config.js';
+import { runBeatmapsetComplianceChecks, runNominationComplianceCheck } from './compliance.js';
 import db from './db.js';
 import { asyncHandler } from './express-helpers.js';
 import {
@@ -404,10 +406,13 @@ router.post(
       );
     });
 
+    await runNominationComplianceCheck(nominationId!);
+
     const nomination: Nomination & {
       beatmaps?: (Beatmap & { excluded: false })[];
       beatmapset?: Beatmapset;
       beatmapset_creators?: User[];
+      compliance_check?: NominationComplianceCheck | null;
       description_author: null;
       description_edits?: [];
       metadata_assignees?: [];
@@ -463,6 +468,14 @@ router.post(
     nomination.metadata_assignees = [];
     nomination.moderator_assignees = [];
     nomination.news_editor_assignees = [];
+    nomination.compliance_check = await db.queryOne<NominationComplianceCheck>(
+      `
+        SELECT *
+        FROM nomination_compliance_checks
+        WHERE nomination_id = ?
+      `,
+      [nominationId],
+    );
 
     // TODO: log me!
 
@@ -1541,6 +1554,7 @@ router.post(
     switch (req.body.type) {
       case 'beatmapset':
         apiObject = await res.typedLocals.osu.createOrRefreshBeatmapset(req.body.id, true);
+        await runBeatmapsetComplianceChecks(req.body.id);
         break;
       case 'user':
         // TODO: Store banned only if some box is ticked on web form

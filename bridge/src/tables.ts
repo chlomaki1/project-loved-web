@@ -187,6 +187,43 @@ export interface NominationDescriptionEdit {
   nomination_id: number;
 }
 
+export interface NominationComplianceCheck {
+  nomination_id: number;
+  checked_at: TableDateType;
+  error: string | null;
+  set_level_result: OmcValidationResult | null;
+  beatmap_results: OmcBeatmapComplianceResult[] | null;
+}
+
+export interface OmcComplianceResult {
+  complianceStatus: number;
+  complianceStatusString: string;
+  complianceFailureReason?: number | null;
+  complianceFailureReasonString?: string | null;
+  notes: string | null;
+}
+
+export interface OmcValidationResult extends OmcComplianceResult {
+  beatmapIds: number[];
+  beatmapsetId: number;
+  artist: string;
+  title: string;
+  artist_unicode: string;
+  title_unicode: string;
+  ownerId: number;
+  ownerUsername: string;
+  status: string;
+  cover: string;
+}
+
+export interface OmcBeatmapComplianceResult {
+  beatmap_id: number;
+  version: string;
+  artist: string;
+  title: string;
+  result: OmcComplianceResult;
+}
+
 export interface NominationExcludedBeatmap {
   beatmap_id: number;
   nomination_id: number;

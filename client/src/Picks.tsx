@@ -1,6 +1,6 @@
 import { DIFF_DELETE, DIFF_EQUAL, DIFF_INSERT, diff_match_patch } from 'diff-match-patch';
 import { GameMode, gameModeLongName, gameModes } from 'loved-bridge/beatmaps/gameMode';
-import type { AssigneeType } from 'loved-bridge/tables';
+import type { AssigneeType, NominationComplianceCheck } from 'loved-bridge/tables';
 import {
   CreatorsState,
   DescriptionState,
@@ -8,7 +8,7 @@ import {
   ModeratorState,
   Role,
 } from 'loved-bridge/tables';
-import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { FormattedDate } from 'react-intl';
 import { useParams } from 'react-router-dom';
 import type { ResponseError } from 'superagent';
@@ -47,6 +47,7 @@ import {
   nominationProgressWarningMessages,
   nominationProgressWarnings,
 } from './nomination/progress';
+import { hasComplianceWarnings } from './nomination/compliance';
 import StatusLine from './nomination/StatusLine';
 import { Orderable } from './Orderable';
 import { useOsuAuth } from './osuAuth';
@@ -470,6 +471,9 @@ function Nomination({
     (progressWarnings.size > 0 ||
       (hasRole(authUser, Role.captain, nomination.game_mode, true) &&
         (gameModesWithBeatmaps.length > 0 || gameModesMissingParent.length > 0)));
+  const hasOmcComplianceWarnings = hasComplianceWarnings(nomination.compliance_check);
+  const showWarnings = hasProgressWarnings || hasOmcComplianceWarnings;
+
   const metadataAssigned = nomination.metadata_assignees.length > 0;
   const metadataDone = nomination.metadata_state === MetadataState.good;
   const metadataStarted = nomination.metadata_state !== MetadataState.unchecked;
@@ -545,7 +549,7 @@ function Nomination({
   const canForceBeatmapsetUpdate = hasRole(authUser, []);
 
   return (
-    <div className={`box nomination${hasProgressWarnings ? ' nomination--warning' : ''}`}>
+    <div className={`box nomination${showWarnings ? ' nomination--warning' : ''}`}>
       <div
         className={`nomination__info-container${
           backgroundExpanded ? ' nomination__info-container--background-expanded' : ''
@@ -720,7 +724,7 @@ function Nomination({
         onNominationUpdate={onNominationUpdate}
         round={round}
       />
-      {hasProgressWarnings && (
+      {showWarnings && (
         <div className='nomination__warnings'>
           {hasRole(authUser, Role.captain, nomination.game_mode, true) && (
             <>
@@ -748,6 +752,7 @@ function Nomination({
               {nominationProgressWarningMessages[warning]}
             </span>
           ))}
+          <ComplianceWarnings complianceCheck={nomination.compliance_check} />
         </div>
       )}
     </div>
@@ -1055,6 +1060,58 @@ function EditDifficulties({ nomination, onNominationUpdate, round }: EditDifficu
       </Modal>
     </>
   );
+}
+
+function ComplianceWarnings({
+  complianceCheck,
+}: {
+  complianceCheck: NominationComplianceCheck | null | undefined;
+}) {
+  if (!hasComplianceWarnings(complianceCheck) || complianceCheck == null) {
+    return null;
+  }
+
+  if (complianceCheck.error != null) {
+    return (
+      <span>
+        <span className='nomination__warning-icon'>!</span>
+        OMC compliance check failed — try force-updating the beatmapset
+        <Help warning>{complianceCheck.error}</Help>
+      </span>
+    );
+  }
+
+  const warnings: ReactNode[] = [];
+  const setLevelResult = complianceCheck.set_level_result;
+
+  if (setLevelResult != null && setLevelResult.complianceStatusString !== 'OK') {
+    warnings.push(
+      <span key='set-level'>
+        <span className='nomination__warning-icon'>!</span>
+        OMC: {setLevelResult.complianceStatusString} — {setLevelResult.artist} -{' '}
+        {setLevelResult.title}
+        {setLevelResult.notes != null && <Help warning>{setLevelResult.notes}</Help>}
+      </span>,
+    );
+  }
+
+  for (const beatmapResult of complianceCheck.beatmap_results ?? []) {
+    if (beatmapResult.result.complianceStatusString === 'OK') {
+      continue;
+    }
+
+    warnings.push(
+      <span key={beatmapResult.beatmap_id}>
+        <span className='nomination__warning-icon'>!</span>
+        OMC: {beatmapResult.version} — {beatmapResult.result.complianceStatusString}
+        {beatmapResult.result.notes != null && (
+          <Help warning>{beatmapResult.result.notes}</Help>
+        )}
+      </span>,
+    );
+  }
+
+  return <>{warnings}</>;
 }
 
 function ForceBeatmapsetUpdate({ nomination }: { nomination: INomination }) {
