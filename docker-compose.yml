@@ -82,6 +82,8 @@ services:
       - ./server/.env
     environment:
       LOG_LEVEL: DEBUG
+      OMC_HOST: 0.0.0.0
+      OMC_PORT: 8080
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
       interval: 2s
