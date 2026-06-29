@@ -8,6 +8,7 @@ import type {
   MetadataState,
   ModeratorState,
   Nomination,
+  NominationComplianceCheck,
   NominationDescriptionEdit,
   Review,
   Role,
@@ -52,6 +53,7 @@ export interface INomination {
   beatmapset_creators: IUser[];
   beatmapset_id: number;
   category: string | null;
+  compliance_check?: NominationComplianceCheck | null;
   creators_state: CreatorsState;
   description?: string;
   description_author?: IUser;

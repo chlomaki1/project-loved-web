@@ -10,6 +10,57 @@ Two sets of environment variables are available at `.env` and `server/.env`. The
 
 During the containers' startup, each file will be created with a default configuration if it doesn't already exist. API server variables under "API server options" and "MySQL connection options" are overridden by the container.
 
+### omc-api (compliance)
+
+Compliance checks call [omc-api](https://github.com/hburn7/omc-api), a **git submodule** at `omc-api/`. It starts with the rest of the Docker stack.
+
+After cloning project-loved, initialize the submodule:
+
+```
+npm run submodules
+```
+
+Or clone with submodules in one step:
+
+```
+git clone --recurse-submodules <this-repo-url>
+```
+
+The Docker `setup` service also runs `git submodule update --init omc-api` when `.git` is available.
+
+Configure omc in `server/.env` only (the omc-api container also reads this file):
+
+| Variable | Purpose |
+|----------|---------|
+| `OMC_API_URL=http://omc-api:8080` | Loved → omc on the Docker network (port **8080 inside**, not 8082) |
+| `OMC_API_KEY` | Loved sends this as `X-Api-Key` |
+| `API_KEY_SECRET` | Same value as `OMC_API_KEY`; omc-api validates against this |
+| `OSU_CLIENT_ID`, `OSU_CLIENT_SECRET` | Shared with Loved for osu! API access |
+
+Host port **8082** (`DOCKER_EXTERNAL_OMC_PORT` in root `.env`) is only for curl/debug from your machine — not for `OMC_API_URL`.
+
+Start the stack:
+
+```
+docker compose up --build
+```
+
+App: http://localhost:8080 — omc-api (debug): http://localhost:8082
+
+**Updating omc-api** to a newer upstream revision:
+
+```
+git submodule update --remote omc-api
+docker compose build omc-api
+docker compose restart omc-api api
+```
+
+Commit the updated submodule pointer in project-loved when you want the team to use that revision:
+
+```
+git add omc-api && git commit -m "Bump omc-api submodule"
+```
+
 ### Live data
 
 Regular database exports are posted to <https://archive.loved.sh>. They can be imported with the following command. **This will drop and re-create all tables!**

@@ -2,6 +2,10 @@
 
 set -eu
 
+if test -f /app/.gitmodules && test -d /app/.git; then
+	git -C /app submodule update --init omc-api
+fi
+
 if test ! -d /app/bridge/node_modules; then
 	cd /app/bridge
 	npm install

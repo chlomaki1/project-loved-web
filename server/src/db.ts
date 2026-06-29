@@ -242,6 +242,15 @@ const db = new MysqlPool({
       return string == null ? null : JSON.parse(string);
     }
 
+    if (
+      field.type === 'JSON' ||
+      (field.table === 'nomination_compliance_checks' &&
+        (field.name === 'set_level_result' || field.name === 'beatmap_results'))
+    ) {
+      const string = field.string();
+      return string == null ? null : JSON.parse(string);
+    }
+
     return next();
   },
 });
